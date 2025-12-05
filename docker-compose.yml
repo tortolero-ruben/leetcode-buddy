@@ -1,0 +1,48 @@
+version: '3.8'
+
+services:
+  # Backend API server
+  server:
+    build:
+      context: .
+      dockerfile: Dockerfile.server
+    container_name: grindbuddy-server
+    restart: unless-stopped
+    environment:
+      - NODE_ENV=production
+      - PORT=3001
+      - JWT_SECRET=${JWT_SECRET:-change_this_in_production_abc123}
+      - DATABASE_PATH=/data/grindbuddy.db
+    volumes:
+      - sqlite-data:/data
+    networks:
+      - grindbuddy-network
+    healthcheck:
+      test: [ "CMD", "wget", "-q", "--spider", "http://localhost:3001/api/health" ]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # Frontend (nginx serving static files)
+  client:
+    build:
+      context: .
+      dockerfile: Dockerfile.client
+      args:
+        - VITE_API_BASE=/api
+    container_name: grindbuddy-client
+    restart: unless-stopped
+    ports:
+      - "80:80"
+    depends_on:
+      - server
+    networks:
+      - grindbuddy-network
+
+volumes:
+  sqlite-data:
+    driver: local
+
+networks:
+  grindbuddy-network:
+    driver: bridge
